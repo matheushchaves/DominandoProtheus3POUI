@@ -66,7 +66,8 @@ docker run --rm --platform linux/amd64 \
         -g 'LicenseServer=license;LicensePort=5555'
 
 # No Linux o arquivo nasce com dono root; gerar uma cópia e trocar evita erro de permissão.
-sed -e 's/!/=/g' -e 's/@/;/g' dbaccess.ini > dbaccess.ini.tmp
+# LC_ALL=C: o sed do macOS recusa bytes fora de UTF-8 que o dbaccesscfg grava no arquivo.
+LC_ALL=C sed -e 's/!/=/g' -e 's/@/;/g' dbaccess.ini > dbaccess.ini.tmp
 mv -f dbaccess.ini.tmp dbaccess.ini
 
 # 4. Sobe tudo
