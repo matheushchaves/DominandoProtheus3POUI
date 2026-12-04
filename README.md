@@ -4,26 +4,14 @@ Este repositório contém um conjunto de arquivos e scripts para configurar e ex
 
 ## Pré-requisitos
 
-### Arquivos do Protheus (RPO e dicionário)
+### Baixando os arquivos do Protheus (RPO e dicionário)
 
-O ambiente precisa de três arquivos na raiz do repositório, **todos da mesma release** escolhida:
+Baixe os arquivos da pasta do [Google Drive](https://drive.google.com/drive/folders/1Af9_ZCXitiXX55v-8Vw8k-eB95RYh3Op?usp=sharing) e coloque na raiz do repositório:
 
-| Arquivo na raiz | Pacote no Portal do Cliente |
-|---|---|
-| `tttm120.rpo` | Repositório de objetos (ex.: `25-10-06-REPOSITORIO_DE_OBJETOS_BRASIL_12_1_2510_TTTM120.RPO`, renomeado) |
-| `sxsbra.txt` | Dicionários completos (ex.: `25-10-06-BRA-DICIONARIOS_COMPL_12_1_2510.ZIP`) |
-| `sx2.unq` | Mesmo ZIP do dicionário |
+- **12.1.2510 (padrão):** subpasta `12.1.2510`, com `tttm120.rpo`, `sxsbra.txt` e `sx2.unq`.
+- **12.1.2210:** `tttm120.rpo` e `sxsbra.txt` na raiz da pasta do Drive; o `sx2.unq` dessa release está em `releases/sx2-2210.unq` (copie para a raiz como `sx2.unq`) e o ambiente sobe com `./start.sh 2210` ou `./start.ps1 -Release 2210`.
 
-Baixe na Central de Downloads do Portal do Cliente: https://suporte.totvs.com/portal/p/10098/download (Downloads e Atualizações > Linha Protheus > Microsiga Protheus Versão 12.1.XX).
-
-Exemplo para a 2510 (macOS/Linux):
-
-```bash
-cp ~/Downloads/*_12_1_2510_TTTM120.RPO tttm120.rpo
-unzip -o ~/Downloads/*DICIONARIOS_COMPL_12_1_2510.ZIP -d .
-```
-
-Os arquivos antigos da 12.1.2210 continuam neste [Google Drive](https://drive.google.com/drive/folders/1Af9_ZCXitiXX55v-8Vw8k-eB95RYh3Op?usp=sharing); o `sx2.unq` dessa release está em `releases/sx2-2210.unq` (copie para a raiz como `sx2.unq`).
+Os três arquivos precisam ser da mesma release escolhida. Eles também podem ser baixados na Central de Downloads do Portal do Cliente TOTVS: https://suporte.totvs.com/portal/p/10098/download
 
 ### Release do Protheus e versões das imagens
 
