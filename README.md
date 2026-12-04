@@ -22,6 +22,25 @@ Os arquivos podem ser baixados a partir deste link do Google Drive: [Baixar Arqu
 
 Após baixar e colocar esses arquivos nos locais corretos, você estará pronto para prosseguir com a configuração e execução dos containers Docker do ambiente Protheus.
 
+### Release do Protheus e versões das imagens
+
+O `start.ps1` usa por padrão a **release 12.1.2510** e fixa as tags das imagens oficiais `totvsengpro` publicadas para cada release:
+
+| Release | postgres-dev | dbaccess-postgres-dev | appserver-dev | license-dev |
+|---|---|---|---|---|
+| **12.1.2510** (padrão) | 12.1.2510_bra | 24.1.1.0 | 24.3.1.1 | 3.7.0 |
+| 12.1.2410 | 12.1.2410_bra | 24.1.0.2 | 24.3.0.5 | 3.6.2 |
+| 12.1.2310 | 12.1.2310_bra | 23.1.1.4 | 20.3.2.8 | 3.6.1 |
+| 12.1.2210 | 12.1.2210_bra | 22.1.1.2 | 20.3.1.4 | 3.5.1 |
+
+> ⚠️ O `tttm120.rpo`, o `sxsbra.txt` e o `sx2.unq` precisam ser **da mesma release** escolhida. Os arquivos do link do Drive acima são da 12.1.2210; para usar a 2510, baixe os arquivos da 12.1.2510 no Portal do Cliente TOTVS. Para continuar na 2210 com os arquivos atuais:
+>
+> ```powershell
+> ./start.ps1 -Release 2210
+> ```
+>
+> Ao trocar de release, apague o ambiente anterior (`docker compose down`) antes de subir o novo, para não reaproveitar a base criada com outro dicionário.
+
 ### Docker
 
 Além de baixar os arquivos do Google Drive, lembre-se de que você também deve ter o Docker instalado em sua máquina. Você pode baixar e instalar o Docker a partir do [site oficial do Docker](https://www.docker.com/get-started).
@@ -75,7 +94,7 @@ O script realiza as seguintes etapas:
 1. Configuração dos containers `dbaccess-postgres` e `appserver`.
 2. Criação e substituição dos arquivos de configuração `dbaccess.ini` e `appserver.ini`.
 3. Criação do arquivo `docker-compose.yml` com definições de serviços e volumes.
-4. Execução do comando `docker-compose up -d` para iniciar os containers.
+4. Execução do comando `docker compose up -d` (ou `docker-compose up -d`, se só houver o Compose legado) para iniciar os containers.
 
 Certifique-se de que os arquivos de configuração e os arquivos específicos do Protheus estejam corretamente localizados no diretório do repositório antes de executar o script.
 # Para acessar o Protheus Web:
@@ -140,7 +159,7 @@ Em seguida, fará o fetch do branch principal do repositório template e aplicar
 Após concluir suas tarefas com o pgAdmin 4 e os outros serviços, você pode encerrar o ambiente Docker usando o seguinte comando:
 
 ```bash
-docker-compose down
+docker compose down
 ```
 
 ## Contribuições

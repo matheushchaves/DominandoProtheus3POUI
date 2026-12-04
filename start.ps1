@@ -1,4 +1,30 @@
+param(
+    # Release do Protheus. Cada release usa um conjunto de imagens totvsengpro testado em conjunto.
+    # O RPO (tttm120.rpo) e o dicionario (sxsbra.txt) na raiz precisam ser DA MESMA release.
+    [ValidateSet("2510", "2410", "2310", "2210")]
+    [string]$Release = "2510"
+)
+
 Clear-Host
+
+# Tags publicadas pela TOTVS (totvsengpro) no Docker Hub para cada release.
+# Fixar as tags evita misturar imagens: sem tag, o Docker baixa "latest" (hoje 2510)
+# para appserver/dbaccess/license, mesmo com o Postgres em outra release.
+$imageSets = @{
+    "2510" = @{ Postgres = "12.1.2510_bra"; DbAccess = "24.1.1.0"; AppServer = "24.3.1.1"; License = "3.7.0" }
+    "2410" = @{ Postgres = "12.1.2410_bra"; DbAccess = "24.1.0.2"; AppServer = "24.3.0.5"; License = "3.6.2" }
+    "2310" = @{ Postgres = "12.1.2310_bra"; DbAccess = "23.1.1.4"; AppServer = "20.3.2.8"; License = "3.6.1" }
+    "2210" = @{ Postgres = "12.1.2210_bra"; DbAccess = "22.1.1.2"; AppServer = "20.3.1.4"; License = "3.5.1" }
+}
+$img = $imageSets[$Release]
+Write-Host "Protheus release 12.1.$Release -> postgres $($img.Postgres) | dbaccess $($img.DbAccess) | appserver $($img.AppServer) | license $($img.License)"
+
+# Arquivos obrigatorios (baixados do Portal do Cliente / Drive, na mesma release)
+foreach ($arquivo in @("tttm120.rpo", "sxsbra.txt", "sx2.unq")) {
+    if (-not (Test-Path $arquivo)) {
+        Write-Warning "Arquivo $arquivo nao encontrado na raiz. Ele precisa ser da release 12.1.$Release."
+    }
+}
 
 # Caminho para o Docker Desktop. Modifique se o seu caminho for diferente.
 $dockerDesktopPath = "C:\Program Files\Docker\Docker\Docker Desktop.exe"
@@ -23,7 +49,7 @@ if ($dockerDesktopProcess) {
 docker run --rm `
     -v ${PWD}:/local `
     --workdir=/local `
-    totvsengpro/dbaccess-postgres-dev `
+    totvsengpro/dbaccess-postgres-dev:$($img.DbAccess) `
         /opt/totvs/dbaccess/tools/dbaccesscfg `
         -u postgres `
         -p postgres `
@@ -162,28 +188,26 @@ if (-not (Test-Path $directory)) {
 $pgadminServerJson | Set-Content -Path "$directory/servers.json"
 
 @"
-version: '3.6'
-
 services:
   license:
-    image: 'totvsengpro/license-dev'
+    image: 'totvsengpro/license-dev:$($img.License)'
 
   postgres-db:
-    image: 'totvsengpro/postgres-dev:12.1.2210_bra'
+    image: 'totvsengpro/postgres-dev:$($img.Postgres)'
 #    volumes:
 #      - '${PWD}/postgresdata/:/var/lib/postgresql/data'
     ports:
       - '5432:5432'
       
   dbaccess-postgres:
-    image: 'totvsengpro/dbaccess-postgres-dev'
+    image: 'totvsengpro/dbaccess-postgres-dev:$($img.DbAccess)'
     volumes:
       - '${PWD}/dbaccess.ini:/opt/totvs/dbaccess/multi/dbaccess.ini'
     ports:
       - '7890:7890'
 
   appserver:
-    image: 'totvsengpro/appserver-dev'
+    image: 'totvsengpro/appserver-dev:$($img.AppServer)'
     volumes:
       - '${PWD}/appserver.ini:/opt/totvs/appserver/appserver.ini'
       - '${PWD}/tttm120.rpo:/opt/totvs/protheus/apo/tttm120.rpo'
@@ -211,4 +235,10 @@ services:
 #      postgresdata:      
 "@ | Set-Content -Path "docker-compose.yml"
 
-docker-compose up -d
+# Docker Compose v2 ("docker compose"); cai para o binario legado se necessario
+docker compose version *> $null
+if ($LASTEXITCODE -eq 0) {
+    docker compose up -d
+} else {
+    docker-compose up -d
+}
