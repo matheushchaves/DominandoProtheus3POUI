@@ -76,8 +76,26 @@ $dbaccessIni = (Get-Content "dbaccess.ini") -replace '!', '=' -replace '@', ';'
 Remove-Item -Force "dbaccess.ini"
 $dbaccessIni | Set-Content "dbaccess.ini"
 
-# 4. Sobe tudo
-if ($useComposeV2) { docker compose up -d } else { docker-compose up -d }
+function Invoke-Compose {
+    if ($useComposeV2) { docker compose @args } else { docker-compose @args }
+}
+
+# 4. Sobe license e Postgres primeiro e espera o License Server ficar pronto.
+#    Se o DBAccess subir antes, ele falha com TOP_NO_LICENSE e nao tenta de novo.
+$since = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+Invoke-Compose up -d license postgres-db
+if ($LASTEXITCODE -ne 0) { throw "Falha ao subir license/postgres." }
+Write-Host "Aguardando o License Server..."
+$licenseOk = $false
+for ($i = 0; $i -lt 90; $i++) {
+    $log = (Invoke-Compose logs --since $since license 2>&1) -join "`n"
+    if ($log -match 'Application ready') { $licenseOk = $true; break }
+    Start-Sleep -Seconds 2
+}
+if (-not $licenseOk) { Write-Warning "License Server nao confirmou 'Application ready' em 3 minutos; seguindo assim mesmo." }
+
+# 5. Sobe o resto
+Invoke-Compose up -d
 if ($LASTEXITCODE -ne 0) { throw "Falha ao subir os containers." }
 
 Write-Host ""

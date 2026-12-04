@@ -74,7 +74,9 @@ docker compose exec appserver tail -f /opt/totvs/appserver/console.log
 
 ### Mac com Apple Silicon (M1/M2/M3/M4)
 
-As imagens da TOTVS existem só para `linux/amd64`. O compose já declara `platform: linux/amd64`, então o Docker usa emulação. Funciona, mas fica mais lento, principalmente na carga inicial do dicionário. No Docker Desktop, deixe ligado **Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon"**, que é bem mais rápido que o QEMU, e reserve pelo menos 8 GB de memória para o Docker.
+As imagens da TOTVS existem só para `linux/amd64`. O compose já declara `platform: linux/amd64`, então o Docker usa emulação, e tudo fica mais lento.
+
+Se o login no Protheus Web falhar e o `webapp.log` mostrar `Interrupted system call` seguido de `Communication error`, a suspeita é a emulação do Rosetta. Para testar, desligue em **Docker Desktop > Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon"** (o Docker passa a usar o QEMU, que é mais lento) e rode `docker compose start`. Não use `docker compose down`: o Postgres não tem volume, então o banco seria apagado. Reserve pelo menos 8 GB de memória para o Docker.
 
 
 # Para acessar o Protheus Web:
