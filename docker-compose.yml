@@ -1,0 +1,58 @@
+# Ambiente Protheus de desenvolvimento (imagens oficiais totvsengpro).
+# As tags vêm do arquivo .env, gerado por ./start.sh ou ./start.ps1 a partir de releases/<release>.env.
+# As imagens da TOTVS são só linux/amd64; "platform" faz o Docker usar emulação em Macs Apple Silicon.
+
+services:
+  license:
+    image: 'totvsengpro/license-dev:${LICENSE_TAG:?Rode ./start.sh ou ./start.ps1 para gerar o .env}'
+    platform: linux/amd64
+
+  postgres-db:
+    image: 'totvsengpro/postgres-dev:${POSTGRES_TAG:?Rode ./start.sh ou ./start.ps1 para gerar o .env}'
+    platform: linux/amd64
+#    volumes:
+#      - './postgresdata/:/var/lib/postgresql/data'
+    ports:
+      - '5432:5432'
+
+  dbaccess-postgres:
+    image: 'totvsengpro/dbaccess-postgres-dev:${DBACCESS_TAG:?Rode ./start.sh ou ./start.ps1 para gerar o .env}'
+    platform: linux/amd64
+    depends_on:
+      - postgres-db
+      - license
+    volumes:
+      - './dbaccess.ini:/opt/totvs/dbaccess/multi/dbaccess.ini'
+    ports:
+      - '7890:7890'
+
+  appserver:
+    image: 'totvsengpro/appserver-dev:${APPSERVER_TAG:?Rode ./start.sh ou ./start.ps1 para gerar o .env}'
+    platform: linux/amd64
+    depends_on:
+      - dbaccess-postgres
+    volumes:
+      - './config/appserver.ini:/opt/totvs/appserver/appserver.ini'
+      - './tttm120.rpo:/opt/totvs/protheus/apo/tttm120.rpo'
+      - './custom/:/opt/totvs/protheus/custom'
+      - './sx2.unq:/opt/totvs/protheus/protheus_data/systemload/sx2.unq'
+      - './sxsbra.txt:/opt/totvs/protheus/protheus_data/systemload/sxsbra.txt'
+    ports:
+      - '8080:8080'
+      - '1234:1234'
+      - '8081:8081'
+      - '32033:32033'
+
+  pgadmin:
+    image: 'dpage/pgadmin4'
+    ports:
+      - '5050:80'
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=user@example.com
+      - PGADMIN_DEFAULT_PASSWORD=SuperSecretPassword
+    volumes:
+      - './config/pgadmin-servers.json:/pgadmin4/servers.json'
+      - './pgadmin4/storage:/var/lib/pgadmin/storage'
+
+#volumes:
+#  postgresdata:
