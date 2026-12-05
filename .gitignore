@@ -18,3 +18,9 @@ dbmonitor.ini
 /custom/
 /dbaccess.ini.tmp
 /sx2.unq
+
+# Recursos de IA instalados por ferramentas/prepara-ia e credencial local
+/.agents/
+/.claude/skills/
+/.env.local
+/ferramentas/.tds-ls/
