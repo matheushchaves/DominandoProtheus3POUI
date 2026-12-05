@@ -1,6 +1,5 @@
 /appserver.ini
 /dbaccess.ini
-/docker-compose.yml
 /sdfbra.txt
 /postgresdata/
 /custom/custom.rpo
@@ -14,3 +13,9 @@ README.md
 .vscode/.advpl/*
 dbmonitor.ini
 /src/projects/*
+
+# Gerados pelo start.sh / start.ps1 ou baixados do Portal do Cliente
+.env
+/custom/
+/dbaccess.ini.tmp
+/sx2.unq
