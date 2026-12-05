@@ -70,22 +70,7 @@ docker run --rm --platform linux/amd64 \
 LC_ALL=C sed -e 's/!/=/g' -e 's/@/;/g' dbaccess.ini > dbaccess.ini.tmp
 mv -f dbaccess.ini.tmp dbaccess.ini
 
-# 4. Sobe license e Postgres primeiro e espera o License Server ficar pronto.
-#    Se o DBAccess subir antes, ele falha com TOP_NO_LICENSE e não tenta de novo.
-SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-"${COMPOSE[@]}" up -d license postgres-db
-echo "Aguardando o License Server..."
-LICENSE_OK=0
-for _ in $(seq 1 90); do
-    if "${COMPOSE[@]}" logs --since "$SINCE" license 2>/dev/null | grep -q 'Application ready'; then
-        LICENSE_OK=1
-        break
-    fi
-    sleep 2
-done
-[[ $LICENSE_OK -eq 1 ]] || echo "AVISO: License Server não confirmou 'Application ready' em 3 minutos; seguindo assim mesmo." >&2
-
-# 5. Sobe o resto
+# 4. Sobe tudo
 "${COMPOSE[@]}" up -d
 
 echo

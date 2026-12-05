@@ -66,6 +66,8 @@ O script:
 3. Gera o `dbaccess.ini` com a ferramenta `dbaccesscfg` da própria imagem.
 4. Executa `docker compose up -d` (ou `docker-compose`, se só houver o legado).
 
+O DBAccess mostra `No DBAccess Licenses on License Server` e opera em `TOP_NO_LICENSE`. Isso é normal com o License Server de desenvolvimento e não impede o login.
+
 A primeira subida importa o dicionário (`sxsbra.txt`) para o banco e demora. Acompanhe com:
 
 ```bash
@@ -76,19 +78,19 @@ docker compose exec appserver tail -f /opt/totvs/appserver/console.log
 
 As imagens da TOTVS existem só para `linux/amd64`. O compose já declara `platform: linux/amd64`, então o Docker usa emulação, e tudo fica mais lento.
 
-Se o login no Protheus Web falhar e o `webapp.log` mostrar `Interrupted system call` seguido de `Communication error`, a suspeita é a emulação do Rosetta. Para testar, desligue em **Docker Desktop > Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon"** (o Docker passa a usar o QEMU, que é mais lento) e rode `docker compose start`. Não use `docker compose down`: o Postgres não tem volume, então o banco seria apagado. Reserve pelo menos 8 GB de memória para o Docker.
+**Desligue o Rosetta antes de subir o ambiente.** Com o Rosetta, os binários da TOTVS recebem `EINTR` (`Interrupted system call`) em sockets e semáforos, e o login no WebApp cai com `Communication error`. Desligue em **Docker Desktop > Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon"**. O Docker passa a usar o QEMU: fica mais lento, mas funciona. Reserve pelo menos 8 GB de memória para o Docker.
+
+Para reiniciar com o ambiente já criado, use `docker compose stop` e `docker compose start`. Não use `docker compose down`: o Postgres não tem volume, então o banco seria apagado.
 
 
 # Para acessar o Protheus Web:
 
-Abra um navegador e acesse http://127.0.0.1:8080/.
-Faça login com o usuário admin e senha vazia (sem senha).
-Para usar o ambiente PO-UI, você precisará alterar a senha do usuário admin, caso contrário, a tela de login não avançará sem senha.
+1. Abra http://127.0.0.1:8080/.
+2. Em **Programa Inicial**, escolha `SIGAMDI` ou `SIGACFG`.
+3. Em **Ambiente no servidor**, use `environment`.
+4. Entre com o usuário `admin`, sem senha.
 
-Para utilizar o Protheus Web com os programas SIGAMDI ou SIGACFG:
-
-Após fazer o login, abra o programa desejado (SIGAMDI ou SIGACFG) com envirioment "enviroment".
-Utilize o usuário admin e senha vazia (sem senha) para fazer o login.
+A partir da 12.1.2410, a tela de login nova não habilita o botão **Entrar** com a senha vazia. Nesse caso, digite um espaço no campo de senha. No primeiro acesso, o Protheus pede uma senha nova para o `admin`.
 
 ## Acesso ao pgAdmin 4
 
