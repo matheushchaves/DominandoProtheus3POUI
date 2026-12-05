@@ -7,12 +7,11 @@ tttm120.rpo
 sxsbra.txt
 pgadmin4_server.json
 pgadmin4/*
-README.md
 .vscode/launch.json
 /SmartClient20.3.1.5/*
 .vscode/.advpl/*
 dbmonitor.ini
-/src/projects/*
+/templates/projects/*
 
 # Gerados pelo start.sh / start.ps1 ou baixados do Portal do Cliente
 .env

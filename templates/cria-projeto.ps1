@@ -2,7 +2,7 @@
 $nomeDoNovoProjeto = Read-Host "Por favor, insira o nome do novo projeto"
 
 # URL do repositório Git "template"
-$urlDoTemplate = "https://github.com/matheushchaves/DominandoProtheus3POUI.git"
+$urlDoTemplate = "https://github.com/matheushchaves/protheus-devkit.git"
 
 # Define a pasta de destino com base na localização atual do script e na pasta 'projects'
 $scriptPath = Split-Path -Parent -Path $MyInvocation.MyCommand.Definition
@@ -24,7 +24,7 @@ git remote add origin $urlDoTemplate
 git config core.sparseCheckout true
 
 # Especifica os caminhos para serem incluídos
-echo "src/template/*" | Out-File -Encoding ASCII -FilePath .git/info/sparse-checkout
+echo "templates/po-ui/*" | Out-File -Encoding ASCII -FilePath .git/info/sparse-checkout
 
 # Busca e faz checkout do branch principal (ajuste 'main' se o branch for diferente)
 git fetch --depth=1 origin main
@@ -34,8 +34,8 @@ git checkout main
 Remove-Item .git -Recurse -Force
 
 # Move os conteúdos clonados para a pasta raiz do projeto e remove as pastas desnecessárias
-Move-Item src\template\* .\
-Remove-Item src -Recurse
+Move-Item templates\po-ui\* .\
+Remove-Item templates -Recurse
 
 # Re-inicializa um novo repositório Git
 git init
