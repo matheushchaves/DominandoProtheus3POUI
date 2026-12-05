@@ -1,6 +1,11 @@
-# Repositório de Containers Docker para Protheus
+# protheus-devkit
 
-Este repositório contém um conjunto de arquivos e scripts para configurar e executar containers Docker para o ambiente Protheus. Utilizamos o Docker para facilitar a criação, distribuição e gerenciamento do ambiente de desenvolvimento do Protheus, garantindo consistência e agilidade em diferentes máquinas.
+Kit de desenvolvimento Protheus com dois usos:
+
+- **Base de trabalho:** suba um ambiente Protheus completo em Docker (Windows, macOS e Linux) e programe em ADVPL/TLPP e PO UI.
+- **Ensino:** use os templates e, em breve, os exemplos comentados para aprender cada tema.
+
+> Este repositório se chamava `DominandoProtheus3POUI`. Os links antigos redirecionam para cá.
 
 ## Pré-requisitos
 
@@ -40,7 +45,13 @@ Você também deve ter o Docker instalado em sua máquina. Você pode baixar e i
 - `config/appserver.ini` e `config/pgadmin-servers.json`: configurações montadas nos containers.
 - `start.sh` (macOS/Linux) e `start.ps1` (Windows): geram o `.env` e o `dbaccess.ini` e sobem o ambiente.
 - `includes/`: arquivos `.ch` do Protheus para compilação.
-- `src/`: fontes e o `cria-projeto.ps1`.
+- `templates/`: pontos de partida para projetos novos.
+  - `po-ui/`: app Angular com PO UI (`my-po-project/`) e o fonte `POUI001.PRW`, que abre o app com `FWCallApp`.
+  - `cria-projeto.ps1`: cria um projeto novo a partir do template PO UI (Windows).
+- `ferramentas/`: utilitários de desenvolvimento.
+  - `TIDev.prw`: ferramenta de desenvolvimento dentro do Protheus (atalho `Alt+S`).
+  - `dbmonitor.exe`: monitor do DBAccess (Windows).
+- `exemplos/` (em breve): exemplos comentados, um tema por pasta.
 
 ## Como Usar
 
@@ -116,18 +127,18 @@ Lembre-se de que os detalhes de configuração, como o endereço do servidor Pos
 
 ---
 
-## Como Usar cria-projeto.ps1
-1. Abrir o PowerShell: Abra o PowerShell no diretório onde deseja executar o script.
+## Como Usar templates/cria-projeto.ps1
+1. Abrir o PowerShell: Abra o PowerShell na pasta `templates/`.
 
-2. Executar o Script: Cole o script no PowerShell e pressione Enter. O script solicitará algumas informações durante a execução.
+2. Executar o Script: Rode `./cria-projeto.ps1`. O script solicitará algumas informações durante a execução.
 
-3. Nome do Novo Projeto: Quando solicitado, insira o nome do novo projeto. Este nome será usado para criar uma nova pasta dentro de um diretório 'projects' localizado no mesmo diretório do script.
+3. Nome do Novo Projeto: Quando solicitado, insira o nome do novo projeto. Este nome será usado para criar uma nova pasta em `templates/projects/` (ignorada pelo git).
 
-4. URL do Template: Por padrão, o script utiliza um repositório Git como template. O URL já está pré-definido no script (https://github.com/matheushchaves/DominandoProtheus3POUI.git), mas você pode modificar o script para usar outro template se desejar.
+4. URL do Template: O script baixa o template de https://github.com/matheushchaves/protheus-devkit.git. Você pode modificar o script para usar outro template se desejar.
 
 5. Configuração do Projeto:
 
-O script criará a pasta do projeto, inicializará um repositório Git vazio e configurará o sparse-checkout para incluir apenas os caminhos especificados do template.
+O script criará a pasta do projeto, inicializará um repositório Git vazio e configurará o sparse-checkout para baixar só a pasta `templates/po-ui/`.
 Em seguida, fará o fetch do branch principal do repositório template e aplicará um checkout.
 6. Inicialização do Projeto: Após mover os arquivos necessários, o script re-inicializa um novo repositório Git, adiciona todos os arquivos e faz o primeiro commit.
 
