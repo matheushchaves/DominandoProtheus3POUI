@@ -49,8 +49,10 @@ Você também deve ter o Docker instalado em sua máquina. Você pode baixar e i
   - `po-ui/`: app Angular com PO UI (`my-po-project/`) e o fonte `POUI001.PRW`, que abre o app com `FWCallApp`.
   - `cria-projeto.ps1`: cria um projeto novo a partir do template PO UI (Windows).
 - `ferramentas/`: utilitários de desenvolvimento.
+  - `prepara-ia`, `compila`, `sql`, `logs` (`.sh` e `.ps1`): recursos para agentes de IA (veja "Desenvolvendo com IA").
   - `TIDev.prw`: ferramenta de desenvolvimento dentro do Protheus (atalho `Alt+S`).
   - `dbmonitor.exe`: monitor do DBAccess (Windows).
+- `AGENTS.md` e `CLAUDE.md`: instruções para agentes de IA.
 - `exemplos/` (em breve): exemplos comentados, um tema por pasta.
 
 ## Como Usar
@@ -92,6 +94,47 @@ As imagens da TOTVS existem só para `linux/amd64`. O compose já declara `platf
 **Desligue o Rosetta antes de subir o ambiente.** Com o Rosetta, os binários da TOTVS recebem `EINTR` (`Interrupted system call`) em sockets e semáforos, e o login no WebApp cai com `Communication error`. Desligue em **Docker Desktop > Settings > General > "Use Rosetta for x86_64/amd64 emulation on Apple Silicon"**. O Docker passa a usar o QEMU: fica mais lento, mas funciona. Reserve pelo menos 8 GB de memória para o Docker.
 
 Para reiniciar com o ambiente já criado, use `docker compose stop` e `docker compose start`. Não use `docker compose down`: o Postgres não tem volume, então o banco seria apagado.
+
+### Depois de trocar de branch
+
+O `config/appserver.ini` é montado como arquivo único. Quando o git recria esse arquivo (troca de branch, `git pull`), o container deixa de enxergá-lo, e o WebApp mostra `Invalid function call`. Rode `docker compose restart appserver`.
+
+## Desenvolvendo com IA
+
+O repositório já vem preparado para agentes de IA (Claude Code, GitHub Copilot, Cursor, Codex e outros). Eles usam as [skills oficiais de ADVPL/TLPP da TOTVS](https://github.com/totvs/engpro-advpl-tlpp-skills) e compilam no seu ambiente Docker sozinhos: escrevem o fonte, compilam, leem o erro e corrigem.
+
+**Pré-requisito:** [Node.js](https://nodejs.org) (versão LTS).
+
+1. Com o ambiente no ar, instale os recursos de IA (uma vez, ou quando mudar a versão em `ferramentas/ia.env`):
+
+   ```bash
+   ferramentas/prepara-ia.sh                     # macOS/Linux
+   ```
+   ```powershell
+   ferramentas/prepara-ia.ps1                    # Windows
+   ```
+
+   Isso instala as skills oficiais em `.claude/skills/` e `.agents/skills/`, as regras de código da TOTVS em `.agents/totvs/AGENTS.md` e o compilador `advpls`. Para incluir também as skills genéricas "superpowers" da TOTVS, use `--com-superpowers` (`-ComSuperpowers`).
+
+2. Abra o agente na raiz do repositório. Ele lê o `AGENTS.md` (ou o `CLAUDE.md`, no Claude Code) e já sabe como trabalhar aqui.
+
+3. Se você definir uma senha para o `admin`, copie `.env.local.example` para `.env.local` e preencha `PROTHEUS_PASSWORD`. O `.env.local` não vai para o git.
+
+**Ferramentas** (no Windows, troque `.sh` por `.ps1` e use as opções `-SemReinicio`, `-Linhas`, `-Erros`):
+
+| Comando | O que faz |
+|---|---|
+| `ferramentas/compila.sh <fonte>...` | Converte para CP1252 se preciso e compila no appserver do Docker. Sai com erro se a compilação falhar. |
+| `ferramentas/sql.sh "<SELECT>"` | Consulta o banco em modo somente leitura. Dicionário sem sufixo: `sx2`, `sx3`, `six`... |
+| `ferramentas/logs.sh [--erros] [--linhas N]` | Mostra o `console.log` do appserver |
+
+> Toda compilação com sucesso derruba o REST e o login do WebApp: é um comportamento do appserver em ambiente de teste ([TDN](https://tdn.totvs.com/x/TIp-Hw)). Por isso o `compila` reinicia o appserver no final. Para compilar vários fontes em sequência, passe todos de uma vez ou use `--sem-reinicio` e reinicie só no fim.
+
+**MCP do PO UI:** `.mcp.json` (Claude Code) e `.vscode/mcp.json` (Copilot) já configuram o servidor oficial com a documentação do PO UI.
+
+**Plugins da comunidade** (opcionais, sem licença aberta, não vêm no repositório): [advpl-specialist](https://github.com/thalysjuvenal/advpl-specialist), [dataagile-agent-kit](https://github.com/tbc-servicos/dataagile-agent-kit), [tds-mcp](https://github.com/Guipegoraro/tds-mcp).
+
+Para conferir tudo de uma vez (ambiente no ar): `ferramentas/testes/verifica-ia.sh`. Com `PWSH=<caminho do pwsh>`, ele testa os scripts `.ps1`.
 
 
 # Para acessar o Protheus Web:

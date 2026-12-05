@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Verifica os recursos de IA do protheus-devkit contra o ambiente Docker local.
+#
+# Uso: ferramentas/testes/verifica-ia.sh [prepara] [compila] [sql] [logs] [mcp]
+#      (sem argumentos, roda todos)
+# Com PWSH=<caminho do pwsh>, testa os scripts .ps1 em vez dos .sh.
+#
+# Pré-requisitos: ambiente no ar (./start.sh) e, se o admin tiver senha, .env.local preenchido.
+
+set -uo pipefail
+
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RAIZ="$(cd "$AQUI/../.." && pwd)"
+FALHAS=0
+PASSOS=0
+PADRAO_ERRO='THREAD ERROR|\[ERROR\]|\[FATAL\]|Error - '
+
+ok() { PASSOS=$((PASSOS + 1)); echo "  ok    - $*"; }
+falha() { FALHAS=$((FALHAS + 1)); echo "  FALHA - $*"; }
+checa() { local descricao="$1"; shift; if "$@"; then ok "$descricao"; else falha "$descricao"; fi; }
+
+# --opcao-longa vira -OpcaoLonga no PowerShell.
+ps_arg() {
+    if [[ "$1" != --* ]]; then echo "$1"; return; fi
+    local resto="${1#--}" resultado="" parte
+    local IFS=-
+    for parte in $resto; do
+        resultado="$resultado$(printf '%s' "${parte:0:1}" | tr '[:lower:]' '[:upper:]')${parte:1}"
+    done
+    echo "-$resultado"
+}
+
+ferramenta() {
+    local nome="$1"; shift
+    if [[ -n "${PWSH:-}" ]]; then
+        local args=() x
+        for x in "$@"; do args+=("$(ps_arg "$x")"); done
+        "$PWSH" -NoProfile -File "$RAIZ/ferramentas/$nome.ps1" ${args[@]+"${args[@]}"}
+    else
+        "$RAIZ/ferramentas/$nome.sh" "$@"
+    fi
+}
+
+# Executa com limite de tempo (sem depender do 'timeout' do coreutils).
+com_limite() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+
+caso_prepara() {
+    echo "== prepara-ia"
+    local minha="$RAIZ/.claude/skills/minha-skill-de-teste"
+    mkdir -p "$minha" && echo "teste" > "$minha/SKILL.md"
+    checa "prepara-ia termina sem erro" ferramenta prepara-ia
+    checa "skill oficial em .claude/skills" test -f "$RAIZ/.claude/skills/mvc-generator/SKILL.md"
+    checa "skill oficial em .agents/skills" test -f "$RAIZ/.agents/skills/mvc-generator/SKILL.md"
+    checa "referências compartilhadas copiadas" test -f "$RAIZ/.claude/skills/references/sonarqube-rules-reference.md"
+    checa "AGENTS.md oficial em .agents/totvs" test -f "$RAIZ/.agents/totvs/AGENTS.md"
+    checa "superpowers não instaladas por padrão" test ! -e "$RAIZ/.claude/skills/brainstorming"
+    checa "prepara-ia de novo (idempotente)" ferramenta prepara-ia
+    checa "skill do usuário preservada" test -f "$minha/SKILL.md"
+    rm -rf "$minha"
+    local advpls
+    advpls="$(source "$RAIZ/ferramentas/lib/comum.sh" && caminho_advpls)"
+    checa "advpls instalado e executável" "$advpls" --version
+}
+
+caso_compila() {
+    echo "== compila"
+    local senha_falsa="verifica-ia-senha-falsa-7Qz"
+    local dir saida="$RAIZ/.agents/verifica-compila.log"
+    dir="$(mktemp -d "${TMPDIR:-/tmp}/devkit teste.XXXX")"
+    mkdir -p "$dir/tmp" "$(dirname "$saida")"
+    cp "$AQUI/fontes/"*.prw "$dir/"
+    : > "$saida"
+
+    TMPDIR="$dir/tmp" ferramenta compila --sem-reinicio "$dir/ok.prw" >> "$saida" 2>&1
+    checa "fonte válido compila (pasta com espaço)" test $? -eq 0
+
+    (cd "$dir" && TMPDIR="$dir/tmp" ferramenta compila --sem-reinicio ok.prw) >> "$saida" 2>&1
+    checa "caminho relativo compila" test $? -eq 0
+
+    local antes
+    antes="$(TMPDIR="$dir/tmp" ferramenta compila --sem-reinicio "$dir/erro.prw" 2>&1)"
+    local rc=$?
+    printf '%s\n' "$antes" >> "$saida"
+    checa "fonte com erro falha" test $rc -ne 0
+    checa "erro cita o fonte e a linha" grep -qiE "erro\.prw\([0-9]+\)" <<< "$antes"
+
+    TMPDIR="$dir/tmp" ferramenta compila --sem-reinicio "$dir/utf8.prw" >> "$saida" 2>&1
+    checa "fonte UTF-8 compila" test $? -eq 0
+    checa "fonte UTF-8 virou CP1252" bash -c 'iconv -f utf-8 -t utf-8 "$1" >/dev/null 2>&1 && exit 1; iconv -f cp1252 -t utf-8 "$1" | grep -q "Atenção: ação"' _ "$dir/utf8.prw"
+
+    local md5_antes md5_depois
+    md5_antes="$(cksum < "$dir/utf8.prw")"
+    TMPDIR="$dir/tmp" ferramenta compila --sem-reinicio "$dir/utf8.prw" >> "$saida" 2>&1
+    md5_depois="$(cksum < "$dir/utf8.prw")"
+    checa "fonte já em CP1252 não é convertido de novo" test "$md5_antes" = "$md5_depois"
+
+    local errada
+    errada="$(PROTHEUS_PASSWORD="$senha_falsa" TMPDIR="$dir/tmp" ferramenta compila --sem-reinicio "$dir/ok.prw" 2>&1)"
+    rc=$?
+    printf '%s\n' "$errada" >> "$saida"
+    checa "senha errada falha" test $rc -ne 0
+    checa "senha errada explica o motivo" grep -qi "autentica" <<< "$errada"
+
+    TMPDIR="$dir/tmp" ferramenta compila "$dir/ok.prw" >> "$saida" 2>&1
+    checa "compila com reinício termina sem erro" test $? -eq 0
+    checa "REST responde depois do reinício automático" bash -c 'curl -s -m 10 -o /dev/null -w "%{http_code}" http://localhost:8081/rest/healthcheck | grep -q 200'
+
+    checa "senha nunca aparece na saída" bash -c '! grep -qF -- "$1" "$2"' _ "$senha_falsa" "$saida"
+    checa "nenhum .ini sobra no temporário" test -z "$(find "$dir/tmp" -name '*.ini' 2>/dev/null)"
+    rm -rf "$dir" "$saida"
+}
+
+caso_sql() {
+    echo "== sql"
+    local out
+    out="$(ferramenta sql "select x2_chave from sx2 where d_e_l_e_t_ = ' ' and x2_chave = 'SA1'" 2>&1)"
+    checa "consulta sem sufixo (sx2) devolve SA1" grep -q "SA1" <<< "$out"
+    ferramenta sql "update sx2990 set x2_nome = x2_nome where 1 = 0" >/dev/null 2>&1
+    checa "escrita é bloqueada (somente leitura)" test $? -ne 0
+    out="$(ferramenta sql "select table_schema from information_schema.views where table_name = 'sx3'" 2>&1)"
+    checa "view sx3 só existe no schema dic" bash -c 'grep -q "dic" <<< "$1" && ! grep -qw "public" <<< "$1"' _ "$out"
+}
+
+caso_logs() {
+    echo "== logs"
+    local out n
+    out="$(ferramenta logs --linhas 5 2>&1)"
+    checa "logs --linhas 5 termina sem erro" test $? -eq 0
+    n="$(grep -c . <<< "$out")"
+    checa "logs --linhas 5 mostra de 1 a 5 linhas" test "$n" -ge 1 -a "$n" -le 5
+    out="$(ferramenta logs --erros --linhas 500000 2>&1)"
+    checa "logs --erros encontra erros" grep -qE "$PADRAO_ERRO" <<< "$out"
+    primeira_linha_e_erro() {
+        local primeira
+        primeira="$(grep -v '^--$' <<< "$out" | grep -m1 . || true)"
+        grep -qE "$PADRAO_ERRO" <<< "$primeira"
+    }
+    checa "logs --erros começa por uma linha de erro" primeira_linha_e_erro
+}
+
+caso_mcp() {
+    echo "== mcp e VS Code"
+    local f
+    for f in .mcp.json .vscode/mcp.json .vscode/settings.json .vscode/extensions.json; do
+        checa "$f é JSON válido" node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$RAIZ/$f"
+    done
+    local cmd
+    cmd="$(node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).mcpServers["po-ui"]; console.log([s.command, ...s.args].join("\n"))' "$RAIZ/.mcp.json")"
+    local partes=()
+    while IFS= read -r f; do partes+=("$f"); done <<< "$cmd"
+    local resposta
+    resposta="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"verifica-ia","version":"1"}}}' \
+        | com_limite 90 "${partes[@]}" 2>/dev/null | head -1)"
+    checa "MCP po-ui responde ao initialize" grep -q '"serverInfo"' <<< "$resposta"
+}
+
+casos=("$@")
+[[ ${#casos[@]} -eq 0 ]] && casos=(prepara compila sql logs mcp)
+for c in "${casos[@]}"; do
+    case "$c" in
+        prepara|compila|sql|logs|mcp) "caso_$c" ;;
+        *) echo "Caso desconhecido: $c" >&2; exit 2 ;;
+    esac
+done
+echo
+echo "Resultado: $PASSOS ok, $FALHAS falha(s)${PWSH:+ (PowerShell: $PWSH)}"
+[[ $FALHAS -eq 0 ]]

@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "po-ui": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@po-ui/mcp@21.39.0"]
+    }
+  }
+}

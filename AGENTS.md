@@ -1,0 +1,53 @@
+# protheus-devkit — instruções para agentes de IA
+
+Kit de desenvolvimento Protheus (ADVPL/TLPP e PO UI) com ambiente Docker local. Serve como base de trabalho e como material de ensino.
+
+## Antes de começar
+
+1. O ambiente precisa estar no ar: `./start.sh` (macOS/Linux) ou `./start.ps1` (Windows).
+2. Os recursos de IA precisam estar instalados: `ferramentas/prepara-ia.sh` (ou `.ps1`). Isso instala as skills oficiais da TOTVS em `.claude/skills/` e `.agents/skills/` e as regras de código em `.agents/totvs/AGENTS.md`.
+3. **Siga as regras de código oficiais em `.agents/totvs/AGENTS.md`** (convenções, padrões obrigatórios, SonarQube, ProtheusDOC). Se o arquivo não existir, rode o passo 2.
+
+## Mapa do repositório
+
+| Caminho | Conteúdo |
+|---|---|
+| `docker-compose.yml`, `start.*`, `releases/`, `config/` | Ambiente Docker (license, Postgres, DBAccess, appserver, pgAdmin) |
+| `includes/` | Arquivos `.ch`/`.th` usados na compilação |
+| `templates/` | Pontos de partida (PO UI com `FWCallApp`) |
+| `ferramentas/` | Scripts para agentes e utilitários (`TIDev.prw`, `dbmonitor.exe`) |
+| `exemplos/` | Exemplos comentados (em breve) |
+
+## Ambiente
+
+| Item | Valor |
+|---|---|
+| Release padrão | 12.1.2510 (`releases/2510.env`) |
+| Ambiente (environment) | `environment` |
+| WebApp | http://localhost:8080 (programa `SIGAMDI` ou `SIGACFG`) |
+| Appserver TCP (compilação) | `localhost:1234` |
+| REST | http://localhost:8081/rest |
+| Postgres | `localhost:5432`, banco `protheus`, empresa `99` |
+
+## Ciclo de trabalho
+
+Use os scripts de `ferramentas/`. No Windows, use as versões `.ps1` com as mesmas opções em estilo PowerShell (`-SemReinicio`, `-Linhas`, `-Erros`).
+
+1. **Escreva** o fonte (`.prw`, `.tlpp`, ...).
+2. **Compile**: `ferramentas/compila.sh <fonte> [<fonte>...]`
+   - Converte fontes UTF-8 para CP1252 e avisa.
+   - Erros vêm como `FONTE.PRW(linha) código mensagem`. Corrija e compile de novo.
+   - Depois de um sucesso, reinicia o appserver (a compilação derruba o REST e o login do WebApp). Para várias compilações seguidas, use `--sem-reinicio` em todas menos na última.
+3. **Diagnostique** erros de execução: `ferramentas/logs.sh --erros` (ou `--linhas N`).
+4. **Consulte o banco e o dicionário** (somente leitura): `ferramentas/sql.sh "<SELECT ...>"`
+   - Tabelas de dicionário sem sufixo: `sx2`, `sx3`, `six`, `sx6`, `sx7`, `sx9`, `sxb`...
+   - Sempre filtre `d_e_l_e_t_ = ' '`; colunas em minúsculas. As consultas da skill `data-dictionary-lookup` funcionam como estão.
+
+## Regras deste repositório
+
+- **Encoding:** fontes ADVPL/TLPP (`.prw`, `.prx`, `.tlpp`, `.ch`, `.th`) são CP1252. O `compila` converte, mas prefira gravar já em CP1252.
+- **Senha:** nunca peça, leia, mostre ou grave a senha do Protheus. Ela fica em `.env.local`, que você não deve abrir.
+- **Compilação:** só no Docker local, sempre pelo `ferramentas/compila`. A skill `advpl-tlpp-compile` (pelo VS Code) só deve ser usada se o usuário pedir o VS Code.
+- **Banco:** só leitura pelo `ferramentas/sql`. Mudança de dados ou de dicionário é feita pelo Protheus (SIGACFG) ou por código, nunca por SQL direto.
+- **Docker:** não rode `docker compose down`: o Postgres não tem volume e o banco seria apagado. Para reiniciar, use `docker compose restart appserver`.
+- **PO UI:** o template usa Angular 21 + PO UI 21 + `@totvs/protheus-lib-core` 21. Consulte a documentação pelo MCP `po-ui` (configurado em `.mcp.json` e `.vscode/mcp.json`).
